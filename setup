@@ -1,0 +1,115 @@
+cat > Anchor.toml << 'EOF'
+[features]
+seeds = false
+skip-lint = false
+
+[programs.localnet]
+decentralized_vault = "VauLT11111111111111111111111111111111111111"
+
+[programs.devnet]
+decentralized_vault = "VauLT11111111111111111111111111111111111111"
+
+[programs.mainnet]
+decentralized_vault = "VauLT11111111111111111111111111111111111111"
+
+[registry]
+url = "https://api.apr.dev"
+
+[provider]
+cluster = "devnet"
+wallet = "./id.json"
+
+[scripts]
+test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 tests/**/*.ts"
+EOF
+
+# 3. Install dependencies
+yarn add @coral-xyz/anchor @solana/web3.js @solana/spl-token
+yarn add -D @types/mocha @types/chai chai ts-mocha typescript
+yarn add @pythnetwork/client @switchboard-xyz/solana.js
+yarn add @jup-ag/core @meteora-ag/dlmm
+
+# 4. Create project structure
+mkdir -p {programs/decentralized_vault/src/{instructions,state,strategies,utils},tests,scripts,migrations}
+
+# 5. Create package.json scripts
+cat > package.json << 'EOF'
+{
+  "name": "decentralized-vault",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "anchor build",
+    "test": "anchor test",
+    "deploy:devnet": "anchor deploy --provider.cluster devnet",
+    "deploy:mainnet": "anchor deploy --provider.cluster mainnet-beta",
+    "migrate": "anchor migrate",
+    "setup:strategies": "ts-node ./scripts/setup-strategies.ts",
+    "init:vault": "ts-node ./scripts/initialize-vault.ts",
+    "run:keeper": "ts-node ./scripts/keeper-bot.ts",
+    "monitor": "ts-node ./scripts/monitor-vault.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.29.0",
+    "@solana/web3.js": "^1.87.0",
+    "@solana/spl-token": "^0.3.9",
+    "@pythnetwork/client": "^2.19.0",
+    "@switchboard-xyz/solana.js": "^3.0.0",
+    "@jup-ag/core": "^4.0.0",
+    "@meteora-ag/dlmm": "^1.0.0",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.0",
+    "@types/chai": "^4.3.0",
+    "chai": "^4.3.0",
+    "ts-mocha": "^10.0.0",
+    "typescript": "^5.0.0",
+    "ts-node": "^10.9.0"
+  }
+}
+EOF
+
+# 6. Create main program structure
+echo "📁 Creating main program files..."
+
+# 7. Create environment configuration
+cat > .env << 'EOF'
+# Solana Configuration
+CLUSTER=devnet
+RPC_URL=https://api.devnet.solana.com
+
+# Vault Configuration
+USDC_MINT=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+ONE_TOKEN_MINT=YourOneTokenMintAddress
+
+# Strategy Protocols
+KAMINO_PROGRAM=KAMINOxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+METEORA_PROGRAM=METEORAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+DRIFT_PROGRAM=DRIFTxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+MARGINFI_PROGRAM=MARGINFIxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# Oracle Addresses
+PYTH_SOL_USD=H6ARHf6YXhGYeQfUzQNGk6rDNnLBQKrenN712K4AQJEG
+SWITCHBOARD_SOL_USD=GvDMxPzN1sCj7L26YDK2HnMRXEQmQ2aemov8YBtPS7vR
+
+# Keeper Bot Configuration
+KEEPER_WALLET_PATH=./keeper-wallet.json
+COMPOUND_INTERVAL_MS=3600000
+REBALANCE_INTERVAL_MS=86400000
+EOF
+
+
+
+
+
+anchor build
+
+# 9. Generate keypairs
+echo "🔑 Generating keypairs..."
+solana-keygen new -o ./id.json --no-bip39-passphrase --force
+solana-keygen new -o ./keeper-wallet.json --no-bip39-passphrase --force
+
+# 10. Request airdrop for devnet
+echo "💰 Requesting devnet SOL..."
+solana airdrop 2 ./id.json --url devnet
+solana airdrop 2 ./keeper-wallet.json --url devnet
